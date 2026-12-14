@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>국기 맞히기</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Malgun Gothic", "맑은 고딕", sans-serif; background: #f3f1ec; color: #222; }
+  header { background: #1f3a5f; color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0 12px 0 0; }
+  .tabs button { background: transparent; color: #cfe0f5; border: 1px solid #4a6a92; padding: 7px 18px; border-radius: 6px; font-size: 15px; cursor: pointer; font-family: inherit; }
+  .tabs button.on { background: #fff; color: #1f3a5f; font-weight: bold; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; }
+  .chip { border: 1px solid #b9b3a6; background: #fff; padding: 6px 12px; border-radius: 16px; cursor: pointer; font-size: 14px; font-family: inherit; }
+  .chip.on { background: #1f3a5f; color: #fff; border-color: #1f3a5f; }
+  .spacer { flex: 1; }
+  label.tog { font-size: 14px; cursor: pointer; user-select: none; }
+
+  /* 학습 */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .card { background: #fff; border-radius: 8px; padding: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.12); text-align: center; cursor: default; }
+  .card .fb { height: 90px; display: flex; align-items: center; justify-content: center; }
+  .card img { max-width: 100%; max-height: 90px; border: 1px solid #ddd; }
+  .card .nm { font-weight: bold; margin-top: 8px; font-size: 15px; }
+  .card .nt { color: #a0784a; font-size: 11px; margin-top: 3px; line-height: 1.3; }
+  .card .cp { color: #666; font-size: 13px; margin-top: 2px; }
+  .card .q { display: none; color: #999; }
+  .hide .card { cursor: pointer; }
+  .hide .card:not(.open) .t { display: none; }
+  .hide .card:not(.open) .q { display: inline; }
+  .hidecap .card { cursor: pointer; }
+  .hidecap .card:not(.open) .cp .t { display: none; }
+  .hidecap .card:not(.open) .cp .q { display: inline; }
+  .card { position: relative; }
+  .card .df { position: absolute; top: 4px; left: 6px; font-size: 11px; color: #c9a227; letter-spacing: -1px; }
+  .card .rec { position: absolute; top: 4px; right: 6px; font-size: 11px; color: #888; }
+  .card.weak { box-shadow: 0 0 0 2px #d55; }
+  .card.weak .rec { color: #c33; font-weight: bold; }
+  .lbl { font-size: 14px; color: #555; margin-right: 4px; }
+  #learnList:not(.hide):not(.hidecap) .card { cursor: zoom-in; }
+  #zoom { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: center; justify-content: center; flex-direction: column; cursor: zoom-out; z-index: 10; }
+  #zoom.on { display: flex; }
+  #zoom img { max-width: 85vw; max-height: 70vh; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.5); }
+  #zoom .zn { color: #fff; font-size: 30px; font-weight: bold; margin-top: 18px; }
+  #zoom .zc { color: #ccc; font-size: 18px; margin-top: 4px; }
+  h2.cont { font-size: 18px; margin: 24px 0 10px; border-bottom: 2px solid #1f3a5f; padding-bottom: 4px; }
+  h2.cont small { font-weight: normal; color: #777; font-size: 14px; }
+
+  /* 퀴즈 */
+  .quiz { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.12); padding: 24px; max-width: 620px; margin: 0 auto; text-align: center; }
+  .stat { display: flex; justify-content: space-between; font-size: 14px; color: #555; margin-bottom: 14px; }
+  .qflag { height: 300px; display: flex; align-items: center; justify-content: center; }
+  .setup { text-align: left; }
+  .setup h2 { margin: 0 0 16px; font-size: 20px; }
+  .setup .row { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid #eee; }
+  .setup .row > div:last-child { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+  .setup .lbl2 { width: 70px; font-weight: bold; color: #444; padding-top: 6px; line-height: 1.2; }
+  .setup .lbl2 small { font-weight: normal; color: #999; font-size: 11px; }
+  .startrow { text-align: center; margin-top: 18px; padding-top: 18px; border-top: 1px solid #eee; }
+  .btn.big { font-size: 20px; padding: 12px 60px; }
+  .btn:disabled { background: #bbb; cursor: default; }
+  #countInfo { color: #666; font-size: 14px; margin-top: 8px; }
+  .topline { text-align: left; margin-bottom: 8px; }
+  .topline button { background: none; border: none; color: #1f3a5f; cursor: pointer; font-size: 14px; font-family: inherit; padding: 0; }
+  .qname { font-size: 38px; font-weight: bold; margin: 30px 0 10px; }
+  .qsmall img { height: 70px; border: 1px solid #ccc; }
+  .qflag img { max-width: 100%; max-height: 300px; border: 1px solid #ccc; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  .ans { margin-top: 20px; display: flex; gap: 8px; }
+  .ans input { flex: 1; font-size: 18px; padding: 10px; border: 2px solid #b9b3a6; border-radius: 6px; font-family: inherit; }
+  .btn { font-size: 16px; padding: 10px 18px; border-radius: 6px; border: none; background: #1f3a5f; color: #fff; cursor: pointer; font-family: inherit; }
+  .btn.gray { background: #8a8578; }
+  .choices { margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choices button { font-size: 17px; padding: 12px; border: 2px solid #b9b3a6; background: #fff; border-radius: 6px; cursor: pointer; font-family: inherit; }
+  .choices button:hover:not(:disabled) { border-color: #1f3a5f; }
+  .choices button.right { background: #d8f0d8; border-color: #3a9a3a; }
+  .choices button.wrong { background: #f6d6d6; border-color: #c43; }
+  .result { margin-top: 18px; padding: 14px; border-radius: 8px; text-align: left; font-size: 16px; line-height: 1.7; }
+  .result.ok { background: #e6f5e6; border: 1px solid #9ccf9c; }
+  .result.no { background: #fbe9e9; border: 1px solid #e3a5a5; }
+  .result .big { font-size: 20px; font-weight: bold; }
+  .result .k { display: inline-block; width: 58px; color: #666; }
+  .hint { font-size: 13px; color: #888; margin-top: 10px; }
+  .done h2 { margin-top: 0; }
+  .wrongs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 14px 0; }
+  .wrongs div { width: 110px; font-size: 13px; }
+  .wrongs img { width: 100%; border: 1px solid #ccc; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏳 국기 맞히기</h1>
+  <div class="tabs">
+    <button id="tabLearn" class="on">학습</button>
+    <button id="tabQuiz">퀴즈</button>
+  </div>
+</header>
+
+<main>
+  <!-- 학습 -->
+  <section id="learn">
+    <div class="bar" id="learnBar"></div>
+    <div class="bar"><input id="search" placeholder="🔍 나라·수도 검색" autocomplete="off"
+      style="font-size:15px;padding:7px 12px;border:1px solid #b9b3a6;border-radius:6px;width:260px;font-family:inherit">
+      <span id="searchInfo" style="color:#888;font-size:14px"></span></div>
+    <div id="learnList"></div>
+  </section>
+
+  <!-- 퀴즈 -->
+  <section id="quiz" style="display:none">
+    <div class="quiz setup" id="setup">
+      <h2>퀴즈 설정</h2>
+      <div class="row"><div class="lbl2">퀴즈</div><div>
+        <button class="chip on" data-k="flag">🏳 국기 보고 나라 맞히기</button>
+        <button class="chip" data-k="cap">🏛 나라 보고 수도 맞히기</button></div></div>
+      <div class="row"><div class="lbl2">대륙<br><small>여러 개 가능</small></div><div id="contBar"></div></div>
+      <div class="row"><div class="lbl2">난이도</div><div>
+        <button class="chip on" data-d="all">전체</button>
+        <button class="chip" data-d="1">★ 쉬움</button>
+        <button class="chip" data-d="2">★★ 보통</button>
+        <button class="chip" data-d="3">★★★ 어려움</button>
+        <button class="chip" data-d="weak" id="weakChip">⚠ 내 약점</button></div></div>
+      <div class="row"><div class="lbl2">유형</div><div>
+        <button class="chip on" data-mode="type">주관식 (직접 쓰기)</button>
+        <button class="chip" data-mode="pick">객관식 (4개 중 고르기)</button></div></div>
+      <div class="startrow">
+        <button class="btn big" id="startBtn">시작</button>
+        <div id="countInfo"></div>
+      </div>
+      <div style="text-align:right;margin-top:10px">
+        <button class="btn gray" id="resetRec" style="font-size:12px;padding:4px 10px">기록 지우기</button></div>
+    </div>
+    <div class="quiz" id="quizBox" style="display:none"></div>
+  </section>
+</main>
+<div id="zoom"><img alt=""><div class="zn"></div><div class="zc"></div></div>
+
+<script src="data.js"></script>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const flag = c => `img/${c.code}.svg`;
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// 내 기록: { 코드: { r: 맞힌 수, w: 틀린 수 } } — 브라우저에 저장돼서 창을 닫아도 남음
+// 퀴즈 종류마다 따로: flag = 국기 퀴즈, cap = 수도 퀴즈
+const REC_KEY = { flag: "flagRec", cap: "capRec" };
+const RECS = {};
+for (const k in REC_KEY) { try { RECS[k] = JSON.parse(localStorage.getItem(REC_KEY[k]) || "{}"); } catch (e) { RECS[k] = {}; } }
+const saveRec = k => localStorage.setItem(REC_KEY[k], JSON.stringify(RECS[k]));
+const rec = (c, k = "flag") => RECS[k][c.code] || { r: 0, w: 0 };
+// 약점 = 한 번 이상 틀렸고, 틀린 횟수가 맞힌 횟수보다 많거나 같은 나라
+const isWeak = (c, k = "flag") => { const x = rec(c, k); return x.w >= 1 && x.w >= x.r; };
+const stars = d => "★".repeat(d);
+
+// 탭
+$("#tabLearn").onclick = () => showTab("learn");
+$("#tabQuiz").onclick = () => showTab("quiz");
+function showTab(t) {
+  $("#learn").style.display = t === "learn" ? "" : "none";
+  $("#quiz").style.display = t === "quiz" ? "" : "none";
+  $("#tabLearn").classList.toggle("on", t === "learn");
+  $("#tabQuiz").classList.toggle("on", t === "quiz");
+
+}
+
+// 대륙 고르는 칩 만들기
+function makeBar(el, onChange, extra = "") {
+  el.innerHTML = ["전체", ...CONTINENTS].map((c, i) =>
+    `<button class="chip ${i === 0 ? "on" : ""}" data-c="${c}">${c}</button>`).join("") + extra;
+  el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
+    el.querySelectorAll("[data-c]").forEach(x => x.classList.remove("on"));
+    b.classList.add("on");
+    onChange(b.dataset.c);
+  });
+}
+
+/* ───── 학습 ───── */
+let learnCont = "전체";
+makeBar($("#learnBar"), c => { learnCont = c; drawLearn(); },
+  `<span class="spacer"></span><span id="sortBar"><button class="chip on" data-s="region">지역순</button> <button class="chip" data-s="abc">가나다순</button> <button class="chip" data-s="shuffle">🔀 섞기</button></span>&nbsp;&nbsp;<label class="tog"><input type="checkbox" id="hideNames"> 이름 가리기 (눌러서 확인)</label>&nbsp;&nbsp;<label class="tog"><input type="checkbox" id="hideCaps"> 수도만 가리기</label>`);
+let sortMode = "region";
+document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-s]").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  sortMode = b.dataset.s;   // 섞기는 누를 때마다 새로 섞임
+  drawLearn();
+});
+$("#hideNames").onchange = e => { $("#learnList").classList.toggle("hide", e.target.checked); drawLearn(); };
+$("#hideCaps").onchange = e => { $("#learnList").classList.toggle("hidecap", e.target.checked); drawLearn(); };
+
+// 검색어가 있으면 대륙 선택과 상관없이 전체에서 찾음 (이름·다른 이름·수도)
+const sNorm = t => t.replace(/[\s·.\-]/g, "").toLowerCase();
+$("#search").oninput = () => drawLearn();
+$("#search").onkeydown = e => { if (e.key === "Escape") { e.target.value = ""; drawLearn(); } };
+
+function drawLearn() {
+  const q = sNorm($("#search").value);
+  const hit = c => !q || [c.name, ...c.alt, c.capital].some(n => sNorm(n).includes(q));
+  const conts = q || learnCont === "전체" ? CONTINENTS : [learnCont];
+  let total = 0;
+  $("#learnList").innerHTML = conts.map(cont => {
+    let list = COUNTRIES.filter(c => c.cont === cont && hit(c));
+    total += list.length;
+    if (!list.length) return "";
+    if (sortMode === "abc") list.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    if (sortMode === "shuffle") list = shuffle(list);
+    return `<h2 class="cont">${cont} <small>${list.length}개국</small></h2><div class="grid">` +
+      list.map(c => { const x = rec(c), n = x.r + x.w;
+        return `<div class="card ${isWeak(c) ? "weak" : ""}" data-code="${c.code}"><span class="df" title="${DIFF_NAME[c.diff]}">${stars(c.diff)}</span>
+        ${n ? `<span class="rec" title="맞힘 ${x.r} · 틀림 ${x.w}">${x.r}/${n}</span>` : ""}<div class="fb"><img src="${flag(c)}" loading="lazy" alt=""></div>
+        <div class="nm"><span class="t">${c.name}</span><span class="q">?</span></div>
+        <div class="cp"><span class="t">${c.capital}</span><span class="q">?</span></div>
+        ${c.note ? `<div class="nt"><span class="t">${c.note}</span></div>` : ""}</div>`; }).join("") + `</div>`;
+  }).join("") || `<p style="color:#888">찾는 나라가 없어요.</p>`;
+  $("#searchInfo").textContent = q ? `${total}개국 찾음 (Esc로 지우기)` : "";
+}
+$("#learnList").onclick = e => {
+  const card = e.target.closest(".card");
+  if (!card) return;
+  if ($("#hideNames").checked || $("#hideCaps").checked) return card.classList.toggle("open");
+  // 이름 공개 상태에서는 국기 크게 보기
+  const c = COUNTRIES.find(x => x.code === card.dataset.code);
+  $("#zoom img").src = flag(c);
+  $("#zoom .zn").textContent = c.name;
+  $("#zoom .zc").textContent = `${c.cont} · 수도 ${c.capital}${c.note ? " · " + c.note : ""}`;
+  $("#zoom").classList.add("on");
+};
+$("#zoom").onclick = () => $("#zoom").classList.remove("on");
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#zoom").classList.remove("on"); });
+drawLearn();
+
+/* ───── 퀴즈 ───── */
+const Q = { kind: "flag", diff: "all", conts: new Set(CONTINENTS), mode: "type", deck: [], idx: 0, right: 0, wrong: [], streak: 0, best: 0, cur: null, answered: false };
+
+// 설정 화면: 칩만 바꾸고, 시작은 [시작] 버튼으로
+function oneOf(attr, set) {
+  document.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = () => {
+    document.querySelectorAll(`[${attr}]`).forEach(x => x.classList.remove("on"));
+    b.classList.add("on");
+    set(b.getAttribute(attr));
+    updSetup();
+  });
+}
+oneOf("data-k", v => { Q.kind = v; Q.best = 0; });
+oneOf("data-d", v => Q.diff = v);
+oneOf("data-mode", v => Q.mode = v);
+
+// 대륙은 여러 개: 누를 때마다 켜고 끄기, [전체]는 모두 켜기/모두 끄기
+$("#contBar").innerHTML = `<button class="chip" data-ct="all">전체</button>` +
+  CONTINENTS.map(c => `<button class="chip" data-ct="${c}">${c}</button>`).join("");
+document.querySelectorAll("[data-ct]").forEach(b => b.onclick = () => {
+  const v = b.dataset.ct;
+  if (v === "all") Q.conts = Q.conts.size === CONTINENTS.length ? new Set() : new Set(CONTINENTS);
+  else Q.conts.has(v) ? Q.conts.delete(v) : Q.conts.add(v);
+  updSetup();
+});
+
+function contPool() { return COUNTRIES.filter(c => Q.conts.has(c.cont)); }
+function pool() {
+  return contPool().filter(c => Q.diff === "all" ? true : Q.diff === "weak" ? isWeak(c, Q.kind) : c.diff === +Q.diff);
+}
+function updWeak() { $("#weakChip").textContent = `⚠ 내 약점 (${COUNTRIES.filter(c => isWeak(c, Q.kind)).length})`; }
+function updSetup() {
+  document.querySelectorAll("[data-ct]").forEach(b => b.classList.toggle("on",
+    b.dataset.ct === "all" ? Q.conts.size === CONTINENTS.length : Q.conts.has(b.dataset.ct)));
+  updWeak();
+  const n = pool().length;
+  $("#startBtn").disabled = !n;
+  $("#countInfo").textContent = !Q.conts.size ? "대륙을 하나 이상 골라 주세요"
+    : n ? `${n}문제` : Q.diff === "weak" ? "이 조건에는 아직 약점인 나라가 없어요" : "이 조건에 맞는 나라가 없어요";
+}
+$("#startBtn").onclick = () => startQuiz();
+
+function showSetup() {
+  Q.cur = null;
+  $("#quizBox").style.display = "none";
+  $("#setup").style.display = "";
+  updSetup();
+}
+
+// 지금 고른 퀴즈 종류의 기록만 지움
+$("#resetRec").onclick = () => {
+  if (!$("#resetRec").dataset.sure) {   // 실수 방지: 한 번 더 눌러야 지워짐
+    $("#resetRec").dataset.sure = 1; $("#resetRec").textContent = "정말 지울까요? 한 번 더";
+    setTimeout(() => { delete $("#resetRec").dataset.sure; $("#resetRec").textContent = "기록 지우기"; }, 3000);
+    return;
+  }
+  RECS[Q.kind] = {}; saveRec(Q.kind); updSetup(); drawLearn();
+  delete $("#resetRec").dataset.sure; $("#resetRec").textContent = "기록 지우기";
+};
+updSetup();
+
+function startQuiz(list) {
+  Q.deck = shuffle(list || pool());
+  if (!Q.deck.length) return showSetup();
+  $("#setup").style.display = "none";
+  $("#quizBox").style.display = "";
+  Q.idx = 0; Q.right = 0; Q.wrong = []; Q.streak = 0;
+  nextQ();
+}
+
+function nextQ() {
+  if (Q.idx >= Q.deck.length) return showDone();
+  Q.cur = Q.deck[Q.idx];
+  Q.answered = false;
+  const c = Q.cur;
+  let body = `
+    <div class="topline"><button id="toSetup">⚙ 그만하고 설정으로</button></div>
+    <div class="stat"><span>${Q.idx + 1} / ${Q.deck.length}</span>
+      <span>맞힘 ${Q.right} · 틀림 ${Q.wrong.length}</span>
+      <span>연속 ${Q.streak} (최고 ${Q.best})</span></div>
+    ${Q.kind === "flag" ? `<div class="qflag"><img src="${flag(c)}" alt=""></div>`
+      : `<div class="qname">${c.name}</div><div class="qsmall"><img src="${flag(c)}" alt=""></div>
+         <div style="color:#888;margin-top:6px">이 나라의 수도는?</div>`}`;
+  if (Q.mode === "type") {
+    body += `<div class="ans"><input id="guess" placeholder="${Q.kind === "flag" ? "나라 이름" : "수도 이름"}" autocomplete="off">
+      <button class="btn" id="go">확인</button><button class="btn gray" id="skip">모르겠다</button></div>`;
+  } else {
+    // 보기 글자가 겹치지 않게 (영국·잉글랜드 수도가 둘 다 런던인 경우 등)
+    const label = o => Q.kind === "flag" ? o.name : o.capital.split(" (")[0];
+    const seen = new Set([label(c)]);
+    const others = shuffle(contPool().filter(x => x.code !== c.code)).filter(x => !seen.has(label(x)) && seen.add(label(x)));
+    // 같은 대륙에서 섞어 내면 더 헷갈리니까 우선 같은 대륙에서 뽑기
+    const same = others.filter(x => x.cont === c.cont), diff = others.filter(x => x.cont !== c.cont);
+    const opts = shuffle([c, ...[...same, ...diff].slice(0, 3)]);
+    body += `<div class="choices">${opts.map(o => `<button data-code="${o.code}">${Q.kind === "flag" ? o.name : o.capital.split(" (")[0]}</button>`).join("")}</div>`;
+  }
+  body += `<div id="res"></div>`;
+  $("#quizBox").innerHTML = body;
+  $("#toSetup").onclick = showSetup;
+
+  if (Q.mode === "type") {
+    const inp = $("#guess");
+    inp.focus();
+    inp.onkeydown = e => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      Q.answered ? goNext() : check(inp.value);
+    };
+    $("#go").onclick = () => Q.answered ? goNext() : check(inp.value);
+    $("#skip").onclick = () => { if (!Q.answered) check(""); };
+  } else {
+    document.querySelectorAll(".choices button").forEach(b => b.onclick = () => {
+      if (Q.answered) return;
+      const ok = b.dataset.code === c.code;
+      document.querySelectorAll(".choices button").forEach(x => {
+        x.disabled = true;
+        if (x.dataset.code === c.code) x.classList.add("right");
+      });
+      if (!ok) b.classList.add("wrong");
+      judge(ok, ok ? "" : b.textContent);
+    });
+  }
+}
+
+const norm = s => s.replace(/[\s·.\-]/g, "").toLowerCase();
+function isRight(c, g) {
+  g = norm(g);
+  if (!g) return false;
+  return [c.name, ...c.alt].some(n => norm(n) === g);
+}
+
+const capNames = c => [c.capital.split(" (")[0], ...(CAP_ALT[c.code] || [])];
+function isRightCap(c, g) {
+  g = norm(g);
+  if (!g) return false;
+  return capNames(c).some(n => norm(n) === g);
+}
+const answerOk = (c, g) => Q.kind === "flag" ? isRight(c, g) : isRightCap(c, g);
+
+// 오타 봐주기: 한글을 자모(ㅇ ㅐ ㄴ ...)로 풀어서 몇 글자 다른지 셈
+function jamo(str) {
+  const out = [];
+  for (const ch of norm(str)) {
+    const k = ch.charCodeAt(0) - 0xAC00;
+    if (k >= 0 && k < 11172) { out.push("c" + Math.floor(k / 588), "v" + Math.floor(k % 588 / 28)); if (k % 28) out.push("t" + k % 28); }
+    else out.push(ch);
+  }
+  return out;
+}
+function dist(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+const namesOf = c => Q.kind === "flag" ? [c.name, ...c.alt] : capNames(c);
+// 거의 맞음: 다른 나라 이름(수도)을 정확히 쓴 게 아니고, 정답과 자모가 조금만 다르며(3글자 이하 1개, 그보다 길면 2개),
+// 정답보다 더 가깝거나 똑같이 가까운 다른 나라가 없을 때
+function isClose(c, g) {
+  if (!norm(g)) return false;
+  if (COUNTRIES.some(x => answerOk(x, g))) return false;
+  const gj = jamo(g);
+  const best = x => Math.min(...namesOf(x).map(n => dist(gj, jamo(n))));
+  const dc = Math.min(...namesOf(c).map(n => { const d = dist(gj, jamo(n)); return d <= (norm(n).length <= 3 ? 1 : 2) ? d : 99; }));
+  if (dc === 99) return false;
+  return COUNTRIES.every(x => x === c || best(x) > dc);
+}
+
+function check(g) {
+  const exact = answerOk(Q.cur, g), close = !exact && isClose(Q.cur, g);
+  judge(exact || close, g.trim(), close);
+  const inp = $("#guess");
+  inp.readOnly = true;
+  $("#go").textContent = "다음 ▶";
+  $("#skip").style.display = "none";
+  $("#go").focus();
+}
+
+function judge(ok, myAns, close = false) {
+  Q.answered = true;
+  const c = Q.cur;
+  if (ok) { Q.right++; Q.streak++; Q.best = Math.max(Q.best, Q.streak); }
+  else { Q.wrong.push(c); Q.streak = 0; }
+  const x = rec(c, Q.kind); ok ? x.r++ : x.w++; RECS[Q.kind][c.code] = x; saveRec(Q.kind); updWeak();
+  if (Q.kind === "flag") drawLearn();
+  // 오답이 다른 나라 이름(수도 퀴즈는 다른 나라 수도)이면 그 나라를 같이 보여 주기
+  const mine = !ok && myAns ? COUNTRIES.find(x => answerOk(x, myAns)) : null;
+  const alt = c.alt.length ? ` <span style="color:#888;font-size:14px">(${c.alt.join(", ")})</span>` : "";
+  $("#res").innerHTML = `<div class="result ${ok ? "ok" : "no"}">
+      <div class="big">${ok ? "⭕ 정답!" : "❌ 오답"}</div>
+      ${close ? `<div style="color:#a67c00">✏ 철자가 조금 달라요: 내 답 <b>${myAns.replace(/</g, "&lt;")}</b> → <b>${Q.kind === "flag" ? c.name : c.capital.split(" (")[0]}</b></div>` : ""}
+      ${!ok && myAns ? `<div><span class="k">내 답</span>${myAns.replace(/</g, "&lt;")}${mine ?
+        ` <img src="${flag(mine)}" style="height:28px;border:1px solid #ccc;vertical-align:middle;margin-left:6px">
+          <span style="color:#888;font-size:14px">(${Q.kind === "flag" ? `${mine.cont} · ${mine.capital}` : `${mine.name}의 수도`})</span>` : ""}</div>` : ""}
+      <div><span class="k">나라</span><b>${c.name}</b>${alt}</div>
+      ${c.note ? `<div><span class="k">구분</span>${c.note}</div>` : ""}
+      <div><span class="k">대륙</span>${c.cont}</div>
+      <div><span class="k">수도</span>${Q.kind === "cap" ? `<b>${c.capital}</b>` : c.capital}</div>
+      <div><span class="k">난이도</span>${stars(c.diff)} ${DIFF_NAME[c.diff]}
+        <span style="color:#888;font-size:14px;margin-left:8px">내 기록 ${x.r + x.w}번 중 ${x.r}번 맞힘${isWeak(c, Q.kind) ? " · ⚠ 약점" : ""}</span></div>
+    </div>
+    ${Q.mode === "pick" ? `<button class="btn" id="nx" style="margin-top:14px">다음 ▶</button>` : ""}
+    <div class="hint">Enter 키로 다음 문제</div>`;
+  if (Q.mode === "pick") $("#nx").onclick = goNext;
+}
+
+function goNext() { Q.idx++; nextQ(); }
+
+// 객관식일 때 Enter로 다음, 1~4 숫자로 고르기
+document.addEventListener("keydown", e => {
+  if ($("#quiz").style.display === "none" || Q.mode !== "pick" || !Q.cur) return;
+  if (e.key === "Enter" && Q.answered) { e.preventDefault(); goNext(); }
+  const n = "1234".indexOf(e.key);
+  if (n >= 0 && !Q.answered) { const b = document.querySelectorAll(".choices button")[n]; if (b) b.click(); }
+});
+
+function showDone() {
+  Q.cur = null;
+  const total = Q.deck.length, pct = Math.round(Q.right / total * 100);
+  $("#quizBox").innerHTML = `<div class="done">
+    <h2>끝! ${total}문제 중 ${Q.right}개 맞힘 (${pct}%)</h2>
+    ${Q.wrong.length ? `<div>틀린 나라</div><div class="wrongs">${Q.wrong.map(c =>
+      `<div><img src="${flag(c)}"><br>${c.name}${Q.kind === "cap" ? `<br><b>${c.capital.split(" (")[0]}</b>` : ""}</div>`).join("")}</div>
+      <button class="btn" id="retryWrong">틀린 것만 다시</button> ` : "<p>전부 맞혔어요! 🎉</p>"}
+    <button class="btn gray" id="again">같은 설정으로 다시</button>
+    <button class="btn gray" id="back">설정으로</button></div>`;
+  const w = Q.wrong.slice();
+  if (w.length) $("#retryWrong").onclick = () => startQuiz(w);
+  $("#again").onclick = () => startQuiz();
+  $("#back").onclick = showSetup;
+}
+</script>
+</body>
+</html>
