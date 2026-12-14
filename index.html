@@ -113,7 +113,8 @@
       <h2>퀴즈 설정</h2>
       <div class="row"><div class="lbl2">퀴즈</div><div>
         <button class="chip on" data-k="flag">🏳 국기 보고 나라 맞히기</button>
-        <button class="chip" data-k="cap">🏛 나라 보고 수도 맞히기</button></div></div>
+        <button class="chip" data-k="cap">🏛 나라 보고 수도 맞히기</button>
+        <label class="tog" id="capFlagOpt" style="display:none;margin-left:6px"><input type="checkbox" id="capHideFlag"> 국기 숨기기</label></div></div>
       <div class="row"><div class="lbl2">대륙<br><small>여러 개 가능</small></div><div id="contBar"></div></div>
       <div class="row"><div class="lbl2">난이도</div><div>
         <button class="chip on" data-d="all">전체</button>
@@ -265,6 +266,7 @@ function updSetup() {
   document.querySelectorAll("[data-ct]").forEach(b => b.classList.toggle("on",
     b.dataset.ct === "all" ? Q.conts.size === CONTINENTS.length : Q.conts.has(b.dataset.ct)));
   updWeak();
+  $("#capFlagOpt").style.display = Q.kind === "cap" ? "" : "none";
   const n = pool().length;
   $("#startBtn").disabled = !n;
   $("#countInfo").textContent = !Q.conts.size ? "대륙을 하나 이상 골라 주세요"
@@ -311,7 +313,7 @@ function nextQ() {
       <span>맞힘 ${Q.right} · 틀림 ${Q.wrong.length}</span>
       <span>연속 ${Q.streak} (최고 ${Q.best})</span></div>
     ${Q.kind === "flag" ? `<div class="qflag"><img src="${flag(c)}" alt=""></div>`
-      : `<div class="qname">${c.name}</div><div class="qsmall"><img src="${flag(c)}" alt=""></div>
+      : `<div class="qname">${c.name}</div>${$("#capHideFlag").checked ? "" : `<div class="qsmall"><img src="${flag(c)}" alt=""></div>`}
          <div style="color:#888;margin-top:6px">이 나라의 수도는?</div>`}`;
   if (Q.mode === "type") {
     body += `<div class="ans"><input id="guess" placeholder="${Q.kind === "flag" ? "나라 이름" : "수도 이름"}" autocomplete="off">
