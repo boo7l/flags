@@ -162,6 +162,7 @@ function showTab(t) {
   $("#quiz").style.display = t === "quiz" ? "" : "none";
   $("#tabLearn").classList.toggle("on", t === "learn");
   $("#tabQuiz").classList.toggle("on", t === "quiz");
+  if (t === "learn" && $("#quizBox").style.display !== "none") showSetup(); // 학습 탭으로 가면 풀던 퀴즈는 끝 (답 보고 돌아오기 방지, 2026-12-15)
 
 }
 
