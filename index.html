@@ -45,7 +45,7 @@
   #cmpView { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: center; justify-content: center; gap: 4vw; flex-wrap: wrap; cursor: zoom-out; z-index: 10; padding: 20px; }
   #cmpView.on { display: flex; }
   #cmpView .one { text-align: center; }
-  #cmpView img { width: 28vw; max-width: 360px; max-height: 40vh; object-fit: contain; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.5); }
+  #cmpView img { width: 28vw; max-width: 360px; max-height: 40vh; object-fit: contain; filter: drop-shadow(0 4px 14px rgba(0,0,0,.5)); } /* 배경·그림자를 상자에 주면 창 비율에 따라 흰 여백이 보여서, 국기 모양에만 그림자 */
   #cmpView .zn { color: #fff; font-size: 26px; font-weight: bold; margin-top: 14px; }
   #cmpView .zc { color: #ccc; font-size: 16px; margin-top: 4px; }
   @media (max-width: 700px) { #cmpView img { width: 70vw; max-height: 28vh; } }
