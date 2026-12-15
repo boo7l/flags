@@ -122,6 +122,9 @@
         <button class="chip" data-d="2">★★ 보통</button>
         <button class="chip" data-d="3">★★★ 어려움</button>
         <button class="chip" data-d="weak" id="weakChip">⚠ 내 약점</button></div></div>
+      <div class="row"><div class="lbl2">유형</div><div>
+        <button class="chip on" data-life="normal">일반</button>
+        <button class="chip" data-life="one">💀 한 번 틀리면 끝</button></div></div>
       <div class="startrow">
         <button class="btn big" id="startBtn">시작</button>
         <div id="countInfo"></div>
@@ -229,7 +232,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") $("#zoom").c
 drawLearn();
 
 /* ───── 퀴즈 ───── */
-const Q = { kind: "flag", diff: "all", conts: new Set(CONTINENTS), mode: "type", deck: [], idx: 0, right: 0, wrong: [], streak: 0, best: 0, cur: null, answered: false };
+const Q = { kind: "flag", diff: "all", conts: new Set(CONTINENTS), mode: "type", life: "normal", deck: [], idx: 0, right: 0, wrong: [], streak: 0, best: 0, cur: null, answered: false };
 
 // 설정 화면: 칩만 바꾸고, 시작은 [시작] 버튼으로
 function oneOf(attr, set) {
@@ -243,6 +246,8 @@ function oneOf(attr, set) {
 oneOf("data-k", v => { Q.kind = v; Q.best = 0; });
 oneOf("data-d", v => Q.diff = v);
 oneOf("data-mode", v => Q.mode = v);
+oneOf("data-life", v => Q.life = v);
+const overNow = () => Q.life === "one" && Q.wrong.length > 0; // 한 번 틀리면 끝 모드에서 틀렸음
 
 // 대륙은 여러 개: 누를 때마다 켜고 끄기, [전체]는 모두 켜기/모두 끄기
 $("#contBar").innerHTML = `<button class="chip" data-ct="all">전체</button>` +
@@ -307,7 +312,7 @@ function nextQ() {
   let body = `
     <div class="topline"><button id="toSetup">⚙ 그만하고 설정으로</button></div>
     <div class="stat"><span>${Q.idx + 1} / ${Q.deck.length}</span>
-      <span>맞힘 ${Q.right} · 틀림 ${Q.wrong.length}</span>
+      <span>${Q.life === "one" ? `💀 맞힘 ${Q.right}` : `맞힘 ${Q.right} · 틀림 ${Q.wrong.length}`}</span>
       <span>연속 ${Q.streak} (최고 ${Q.best})</span></div>
     ${Q.kind === "flag" ? `<div class="qflag"><img src="${flag(c)}" alt=""></div>`
       : `<div class="qname">${c.name}</div>${$("#capHideFlag").checked ? "" : `<div class="qsmall"><img src="${flag(c)}" alt=""></div>`}
@@ -403,7 +408,7 @@ function check(g) {
   judge(exact || close, g.trim(), close);
   const inp = $("#guess");
   inp.readOnly = true;
-  $("#go").textContent = "다음 ▶";
+  $("#go").textContent = overNow() ? "결과 보기 ▶" : "다음 ▶";
   $("#skip").style.display = "none";
   $("#go").focus();
 }
@@ -432,11 +437,11 @@ function judge(ok, myAns, close = false) {
         <span style="color:#888;font-size:14px;margin-left:8px">내 기록 ${x.r + x.w}번 중 ${x.r}번 맞힘${isWeak(c, Q.kind) ? " · ⚠ 약점" : ""}</span></div>
     </div>
     ${Q.mode === "pick" ? `<button class="btn" id="nx" style="margin-top:14px">다음 ▶</button>` : ""}
-    <div class="hint">Enter 키로 다음 문제</div>`;
+    <div class="hint">Enter 키로 ${overNow() ? "결과 보기" : "다음 문제"}</div>`;
   if (Q.mode === "pick") $("#nx").onclick = goNext;
 }
 
-function goNext() { Q.idx++; nextQ(); }
+function goNext() { if (overNow()) return showDone(); Q.idx++; nextQ(); }
 
 // 객관식일 때 Enter로 다음, 1~4 숫자로 고르기
 document.addEventListener("keydown", e => {
@@ -449,6 +454,17 @@ document.addEventListener("keydown", e => {
 function showDone() {
   Q.cur = null;
   const total = Q.deck.length, pct = Math.round(Q.right / total * 100);
+  if (Q.life === "one") {
+    const c = Q.wrong[0];
+    $("#quizBox").innerHTML = `<div class="done">
+      <h2>${c ? `💀 게임 오버! ${Q.right}문제 연속 정답` : `🎉 ${total}문제 모두 맞혔어요!`}</h2>
+      ${c ? `<div>틀린 나라</div><div class="wrongs"><div><img src="${flag(c)}"><br>${c.name}${Q.kind === "cap" ? `<br><b>${c.capital.split(" (")[0]}</b>` : ""}</div></div>` : ""}
+      <button class="btn" id="again">다시 도전</button>
+      <button class="btn gray" id="back">설정으로</button></div>`;
+    $("#again").onclick = () => startQuiz();
+    $("#back").onclick = showSetup;
+    return;
+  }
   $("#quizBox").innerHTML = `<div class="done">
     <h2>끝! ${total}문제 중 ${Q.right}개 맞힘 (${pct}%)</h2>
     ${Q.wrong.length ? `<div>틀린 나라</div><div class="wrongs">${Q.wrong.map(c =>
