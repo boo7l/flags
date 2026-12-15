@@ -38,6 +38,16 @@
   .card .rec { position: absolute; top: 4px; right: 6px; font-size: 11px; color: #888; }
   .card.weak { box-shadow: 0 0 0 2px #d55; }
   .card.weak .rec { color: #c33; font-weight: bold; }
+  /* 두 국기 비교 (2026-12-15) */
+  #learnList.cmp .card { cursor: copy; }
+  .card.pick { box-shadow: 0 0 0 3px #2b6cb0; }
+  #cmpView { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: center; justify-content: center; gap: 4vw; flex-wrap: wrap; cursor: zoom-out; z-index: 10; padding: 20px; }
+  #cmpView.on { display: flex; }
+  #cmpView .one { text-align: center; }
+  #cmpView img { width: 40vw; max-width: 560px; max-height: 60vh; object-fit: contain; background: #fff; box-shadow: 0 4px 20px rgba(0,0,0,.5); }
+  #cmpView .zn { color: #fff; font-size: 26px; font-weight: bold; margin-top: 14px; }
+  #cmpView .zc { color: #ccc; font-size: 16px; margin-top: 4px; }
+  @media (max-width: 700px) { #cmpView img { width: 85vw; max-height: 35vh; } }
   .lbl { font-size: 14px; color: #555; margin-right: 4px; }
   #learnList:not(.hide):not(.hidecap) .card { cursor: zoom-in; }
   #zoom { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; align-items: center; justify-content: center; flex-direction: column; cursor: zoom-out; z-index: 10; }
@@ -103,7 +113,8 @@
     <div class="bar" id="learnBar"></div>
     <div class="bar"><input id="search" placeholder="🔍 나라·수도 검색" autocomplete="off"
       style="font-size:15px;padding:7px 12px;border:1px solid #b9b3a6;border-radius:6px;width:260px;font-family:inherit">
-      <span id="searchInfo" style="color:#888;font-size:14px"></span></div>
+      <span id="searchInfo" style="color:#888;font-size:14px"></span>
+      <span id="cmpInfo" style="color:#2b6cb0;font-size:14px;font-weight:bold"></span></div>
     <div id="learnList"></div>
   </section>
 
@@ -136,6 +147,7 @@
   </section>
 </main>
 <div id="zoom"><img alt=""><div class="zn"></div><div class="zc"></div></div>
+<div id="cmpView"></div>
 
 <script src="data.js"></script>
 <script>
@@ -180,7 +192,7 @@ function makeBar(el, onChange, extra = "") {
 /* ───── 학습 ───── */
 let learnCont = "전체";
 makeBar($("#learnBar"), c => { learnCont = c; drawLearn(); },
-  `<span class="spacer"></span><span id="sortBar"><button class="chip on" data-s="region">지역순</button> <button class="chip" data-s="abc">가나다순</button> <button class="chip" data-s="shuffle">🔀 섞기</button></span>&nbsp;&nbsp;<label class="tog"><input type="checkbox" id="hideNames"> 이름 가리기 (눌러서 확인)</label>&nbsp;&nbsp;<label class="tog"><input type="checkbox" id="hideCaps"> 수도만 가리기</label>`);
+  `<span class="spacer"></span><span id="sortBar"><button class="chip on" data-s="region">지역순</button> <button class="chip" data-s="abc">가나다순</button> <button class="chip" data-s="shuffle">🔀 섞기</button></span>&nbsp;&nbsp;<label class="tog"><input type="checkbox" id="hideNames"> 이름 가리기 (눌러서 확인)</label>&nbsp;&nbsp;<label class="tog"><input type="checkbox" id="hideCaps"> 수도만 가리기</label>&nbsp;&nbsp;<label class="tog"><input type="checkbox" id="cmpMode"> ⇄ 두 국기 비교</label>`);
 let sortMode = "region";
 document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
   document.querySelectorAll("[data-s]").forEach(x => x.classList.remove("on"));
@@ -209,7 +221,7 @@ function drawLearn() {
     if (sortMode === "shuffle") list = shuffle(list);
     return `<h2 class="cont">${cont} <small>${list.length}개국</small></h2><div class="grid">` +
       list.map(c => { const x = rec(c), n = x.r + x.w;
-        return `<div class="card ${isWeak(c) ? "weak" : ""}" data-code="${c.code}"><span class="df" title="${DIFF_NAME[c.diff]}">${stars(c.diff)}</span>
+        return `<div class="card ${isWeak(c) ? "weak" : ""}${CMP.includes(c.code) ? " pick" : ""}" data-code="${c.code}"><span class="df" title="${DIFF_NAME[c.diff]}">${stars(c.diff)}</span>
         ${n ? `<span class="rec" title="맞힘 ${x.r} · 틀림 ${x.w}">${x.r}/${n}</span>` : ""}<div class="fb"><img src="${flag(c)}" loading="lazy" alt=""></div>
         <div class="nm"><span class="t">${c.name}</span><span class="q">?</span></div>
         <div class="cp"><span class="t">${c.capital}</span><span class="q">?</span></div>
@@ -217,9 +229,27 @@ function drawLearn() {
   }).join("") || `<p style="color:#888">찾는 나라가 없어요.</p>`;
   $("#searchInfo").textContent = q ? `${total}개국 찾음 (Esc로 지우기)` : "";
 }
+// 두 국기 비교: 체크하면 카드 두 개를 골라 나란히 크게 본다 (검색으로 다른 대륙 국기도 고를 수 있음)
+let CMP = [];
+function cmpInfo() { $("#cmpInfo").textContent = $("#cmpMode").checked ? `⇄ 비교할 국기를 눌러 주세요 (${CMP.length}/2)` : ""; }
+function cmpClose() { $("#cmpView").classList.remove("on"); CMP = []; drawLearn(); cmpInfo(); }
+$("#cmpMode").onchange = e => { CMP = []; $("#learnList").classList.toggle("cmp", e.target.checked); drawLearn(); cmpInfo(); };
+$("#cmpView").onclick = cmpClose;
 $("#learnList").onclick = e => {
   const card = e.target.closest(".card");
   if (!card) return;
+  if ($("#cmpMode").checked) {
+    const code = card.dataset.code;
+    CMP = CMP.includes(code) ? CMP.filter(x => x !== code) : [...CMP, code];
+    card.classList.toggle("pick", CMP.includes(code));
+    cmpInfo();
+    if (CMP.length === 2) {
+      $("#cmpView").innerHTML = CMP.map(k => { const c = COUNTRIES.find(x => x.code === k);
+        return `<div class="one"><img src="${flag(c)}" alt=""><div class="zn">${c.name}</div><div class="zc">${c.cont} · 수도 ${c.capital}</div></div>`; }).join("");
+      $("#cmpView").classList.add("on");
+    }
+    return;
+  }
   if ($("#hideNames").checked || $("#hideCaps").checked) return card.classList.toggle("open");
   // 이름 공개 상태에서는 국기 크게 보기
   const c = COUNTRIES.find(x => x.code === card.dataset.code);
@@ -229,7 +259,7 @@ $("#learnList").onclick = e => {
   $("#zoom").classList.add("on");
 };
 $("#zoom").onclick = () => $("#zoom").classList.remove("on");
-document.addEventListener("keydown", e => { if (e.key === "Escape") $("#zoom").classList.remove("on"); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { $("#zoom").classList.remove("on"); if ($("#cmpView").classList.contains("on")) cmpClose(); } });
 drawLearn();
 
 /* ───── 퀴즈 ───── */
