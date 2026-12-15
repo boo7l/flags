@@ -126,6 +126,7 @@
       <div class="row"><div class="lbl2">퀴즈</div><div>
         <button class="chip on" data-k="flag">🏳 국기 보고 나라 맞히기</button>
         <button class="chip" data-k="cap">🏛 나라 보고 수도 맞히기</button>
+        <button class="chip" data-k="both">🏳🏛 국기 보고 나라+수도 맞히기</button>
         <label class="tog" id="capFlagOpt" style="display:none;margin-left:6px"><input type="checkbox" id="capHideFlag"> 국기 숨기기</label></div></div>
       <div class="row"><div class="lbl2">대륙<br><small>여러 개 가능</small></div><div id="contBar"></div></div>
       <div class="row"><div class="lbl2">난이도</div><div>
@@ -164,7 +165,8 @@ for (const k in REC_KEY) { try { RECS[k] = JSON.parse(localStorage.getItem(REC_K
 const saveRec = k => localStorage.setItem(REC_KEY[k], JSON.stringify(RECS[k]));
 const rec = (c, k = "flag") => RECS[k][c.code] || { r: 0, w: 0 };
 // 약점 = 한 번 이상 틀렸고, 틀린 횟수가 맞힌 횟수보다 많거나 같은 나라
-const isWeak = (c, k = "flag") => { const x = rec(c, k); return x.w >= 1 && x.w >= x.r; };
+// 나라+수도 퀴즈(both)는 기록을 따로 두지 않고 나라는 flag, 수도는 cap 기록에 남김 → 둘 중 하나라도 약점이면 약점
+const isWeak = (c, k = "flag") => { if (k === "both") return isWeak(c, "flag") || isWeak(c, "cap"); const x = rec(c, k); return x.w >= 1 && x.w >= x.r; };
 const stars = d => "★".repeat(d);
 
 // 탭
@@ -322,7 +324,8 @@ $("#resetRec").onclick = () => {
     setTimeout(() => { delete $("#resetRec").dataset.sure; $("#resetRec").textContent = "기록 지우기"; }, 3000);
     return;
   }
-  RECS[Q.kind] = {}; saveRec(Q.kind); updSetup(); drawLearn();
+  for (const k of Q.kind === "both" ? ["flag", "cap"] : [Q.kind]) { RECS[k] = {}; saveRec(k); }
+  updSetup(); drawLearn();
   delete $("#resetRec").dataset.sure; $("#resetRec").textContent = "기록 지우기";
 };
 updSetup();
@@ -346,10 +349,14 @@ function nextQ() {
     <div class="stat"><span>${Q.idx + 1} / ${Q.deck.length}</span>
       <span>${Q.life === "one" ? `💀 맞힘 ${Q.right}` : `맞힘 ${Q.right} · 틀림 ${Q.wrong.length}`}</span>
       <span>연속 ${Q.streak} (최고 ${Q.best})</span></div>
-    ${Q.kind === "flag" ? `<div class="qflag"><img src="${flag(c)}" alt=""></div>`
+    ${Q.kind !== "cap" ? `<div class="qflag"><img src="${flag(c)}" alt=""></div>`
       : `<div class="qname">${c.name}</div>${$("#capHideFlag").checked ? "" : `<div class="qsmall"><img src="${flag(c)}" alt=""></div>`}
          <div style="color:#888;margin-top:6px">이 나라의 수도는?</div>`}`;
-  if (Q.mode === "type") {
+  if (Q.kind === "both") {
+    body += `<div class="ans"><input id="guess" placeholder="나라 이름" autocomplete="off"></div>
+      <div class="ans" style="margin-top:8px"><input id="guess2" placeholder="수도 이름" autocomplete="off">
+      <button class="btn" id="go">확인</button><button class="btn gray" id="skip">모르겠다</button></div>`;
+  } else if (Q.mode === "type") {
     body += `<div class="ans"><input id="guess" placeholder="${Q.kind === "flag" ? "나라 이름" : "수도 이름"}" autocomplete="off">
       <button class="btn" id="go">확인</button><button class="btn gray" id="skip">모르겠다</button></div>`;
   } else {
@@ -366,7 +373,23 @@ function nextQ() {
   $("#quizBox").innerHTML = body;
   $("#toSetup").onclick = showSetup;
 
-  if (Q.mode === "type") {
+  if (Q.kind === "both") {
+    const inp = $("#guess"), inp2 = $("#guess2");
+    inp.focus();
+    // 나라 칸에서 Enter → 수도 칸으로, 수도 칸에서 Enter → 확인
+    inp.onkeydown = e => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      Q.answered ? goNext() : inp2.focus();
+    };
+    inp2.onkeydown = e => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      Q.answered ? goNext() : checkBoth();
+    };
+    $("#go").onclick = () => Q.answered ? goNext() : checkBoth();
+    $("#skip").onclick = () => { if (!Q.answered) { inp.value = inp2.value = ""; checkBoth(); } };
+  } else if (Q.mode === "type") {
     const inp = $("#guess");
     inp.focus();
     inp.onkeydown = e => {
@@ -403,7 +426,7 @@ function isRightCap(c, g) {
   if (!g) return false;
   return capNames(c).some(n => norm(n) === g);
 }
-const answerOk = (c, g) => Q.kind === "flag" ? isRight(c, g) : isRightCap(c, g);
+const answerOk = (c, g, k = Q.kind) => k === "cap" ? isRightCap(c, g) : isRight(c, g);
 
 // 오타 봐주기: 한글을 자모(ㅇ ㅐ ㄴ ...)로 풀어서 몇 글자 다른지 셈
 function jamo(str) {
@@ -422,15 +445,15 @@ function dist(a, b) {
     d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length];
 }
-const namesOf = c => Q.kind === "flag" ? [c.name, ...c.alt] : capNames(c);
+const namesOf = (c, k = Q.kind) => k === "cap" ? capNames(c) : [c.name, ...c.alt];
 // 거의 맞음: 다른 나라 이름(수도)을 정확히 쓴 게 아니고, 정답과 자모가 조금만 다르며(3글자 이하 1개, 그보다 길면 2개),
 // 정답보다 더 가깝거나 똑같이 가까운 다른 나라가 없을 때
-function isClose(c, g) {
+function isClose(c, g, k = Q.kind) {
   if (!norm(g)) return false;
-  if (COUNTRIES.some(x => answerOk(x, g))) return false;
+  if (COUNTRIES.some(x => answerOk(x, g, k))) return false;
   const gj = jamo(g);
-  const best = x => Math.min(...namesOf(x).map(n => dist(gj, jamo(n))));
-  const dc = Math.min(...namesOf(c).map(n => { const d = dist(gj, jamo(n)); return d <= (norm(n).length <= 3 ? 1 : 2) ? d : 99; }));
+  const best = x => Math.min(...namesOf(x, k).map(n => dist(gj, jamo(n))));
+  const dc = Math.min(...namesOf(c, k).map(n => { const d = dist(gj, jamo(n)); return d <= (norm(n).length <= 3 ? 1 : 2) ? d : 99; }));
   if (dc === 99) return false;
   return COUNTRIES.every(x => x === c || best(x) > dc);
 }
@@ -445,28 +468,52 @@ function check(g) {
   $("#go").focus();
 }
 
-function judge(ok, myAns, close = false) {
+function checkBoth() {
+  const parts = [["flag", $("#guess").value], ["cap", $("#guess2").value]].map(([k, g]) => {
+    const exact = answerOk(Q.cur, g, k), close = !exact && isClose(Q.cur, g, k);
+    return { k, ok: exact || close, my: g.trim(), close };
+  });
+  judge(parts[0].ok && parts[1].ok, "", false, parts);
+  $("#guess").readOnly = $("#guess2").readOnly = true;
+  $("#go").textContent = overNow() ? "결과 보기 ▶" : "다음 ▶";
+  $("#skip").style.display = "none";
+  $("#go").focus();
+}
+
+// parts: 나라+수도 퀴즈일 때 칸마다 [{k, ok, my, close}]
+function judge(ok, myAns, close = false, parts = null) {
   Q.answered = true;
   const c = Q.cur;
   if (ok) { Q.right++; Q.streak++; Q.best = Math.max(Q.best, Q.streak); }
   else { Q.wrong.push(c); Q.streak = 0; }
-  const x = rec(c, Q.kind); ok ? x.r++ : x.w++; RECS[Q.kind][c.code] = x; saveRec(Q.kind); updWeak();
-  if (Q.kind === "flag") drawLearn();
-  // 오답이 다른 나라 이름(수도 퀴즈는 다른 나라 수도)이면 그 나라를 같이 보여 주기
-  const mine = !ok && myAns ? COUNTRIES.find(x => answerOk(x, myAns)) : null;
+  parts = parts || [{ k: Q.kind, ok, my: myAns, close }];
+  for (const p of parts) { const x = rec(c, p.k); p.ok ? x.r++ : x.w++; RECS[p.k][c.code] = x; saveRec(p.k); }
+  updWeak();
+  if (Q.kind !== "cap") drawLearn();
+  const esc = s => s.replace(/</g, "&lt;");
+  const ansOf = k => k === "cap" ? c.capital.split(" (")[0] : c.name;
+  const many = parts.length > 1;
+  // 오답이 다른 나라 이름(수도 칸은 다른 나라 수도)이면 그 나라를 같이 보여 주기
+  const lines = parts.map(p => {
+    const label = many ? (p.k === "cap" ? "내 수도" : "내 나라") : "내 답";
+    let h = p.close ? `<div style="color:#a67c00">✏ 철자가 조금 달라요: ${label} <b>${esc(p.my)}</b> → <b>${ansOf(p.k)}</b></div>` : "";
+    if (p.ok || (!p.my && !many)) return h;
+    const mine = p.my ? COUNTRIES.find(x => answerOk(x, p.my, p.k)) : null;
+    return h + `<div><span class="k">${label}</span>${p.my ? esc(p.my) : `<span style="color:#888">(비움)</span>`}${many ? " ❌" : ""}${mine ?
+        ` <img src="${flag(mine)}" style="height:28px;border:1px solid #ccc;vertical-align:middle;margin-left:6px">
+          <span style="color:#888;font-size:14px">(${p.k === "flag" ? `${mine.cont} · ${mine.capital}` : `${mine.name}의 수도`})</span>` : ""}</div>`;
+  }).join("");
+  const recTxt = parts.map(p => { const x = rec(c, p.k); return `${many ? (p.k === "cap" ? "수도 " : "나라 ") : ""}${x.r + x.w}번 중 ${x.r}번 맞힘`; }).join(" · ");
   const alt = c.alt.length ? ` <span style="color:#888;font-size:14px">(${c.alt.join(", ")})</span>` : "";
   $("#res").innerHTML = `<div class="result ${ok ? "ok" : "no"}">
       <div class="big">${ok ? "⭕ 정답!" : "❌ 오답"}</div>
-      ${close ? `<div style="color:#a67c00">✏ 철자가 조금 달라요: 내 답 <b>${myAns.replace(/</g, "&lt;")}</b> → <b>${Q.kind === "flag" ? c.name : c.capital.split(" (")[0]}</b></div>` : ""}
-      ${!ok && myAns ? `<div><span class="k">내 답</span>${myAns.replace(/</g, "&lt;")}${mine ?
-        ` <img src="${flag(mine)}" style="height:28px;border:1px solid #ccc;vertical-align:middle;margin-left:6px">
-          <span style="color:#888;font-size:14px">(${Q.kind === "flag" ? `${mine.cont} · ${mine.capital}` : `${mine.name}의 수도`})</span>` : ""}</div>` : ""}
+      ${lines}
       <div><span class="k">나라</span><b>${c.name}</b>${alt}</div>
       ${c.note ? `<div><span class="k">구분</span>${c.note}</div>` : ""}
       <div><span class="k">대륙</span>${c.cont}</div>
-      <div><span class="k">수도</span>${Q.kind === "cap" ? `<b>${c.capital}</b>` : c.capital}</div>
+      <div><span class="k">수도</span>${Q.kind !== "flag" ? `<b>${c.capital}</b>` : c.capital}</div>
       <div><span class="k">난이도</span>${stars(c.diff)} ${DIFF_NAME[c.diff]}
-        <span style="color:#888;font-size:14px;margin-left:8px">내 기록 ${x.r + x.w}번 중 ${x.r}번 맞힘${isWeak(c, Q.kind) ? " · ⚠ 약점" : ""}</span></div>
+        <span style="color:#888;font-size:14px;margin-left:8px">내 기록 ${recTxt}${isWeak(c, Q.kind) ? " · ⚠ 약점" : ""}</span></div>
     </div>
     ${Q.mode === "pick" ? `<button class="btn" id="nx" style="margin-top:14px">다음 ▶</button>` : ""}
     <div class="hint">Enter 키로 ${overNow() ? "결과 보기" : "다음 문제"}</div>`;
@@ -490,7 +537,7 @@ function showDone() {
     const c = Q.wrong[0];
     $("#quizBox").innerHTML = `<div class="done">
       <h2>${c ? `💀 게임 오버! ${Q.right}문제 연속 정답` : `🎉 ${total}문제 모두 맞혔어요!`}</h2>
-      ${c ? `<div>틀린 나라</div><div class="wrongs"><div><img src="${flag(c)}"><br>${c.name}${Q.kind === "cap" ? `<br><b>${c.capital.split(" (")[0]}</b>` : ""}</div></div>` : ""}
+      ${c ? `<div>틀린 나라</div><div class="wrongs"><div><img src="${flag(c)}"><br>${c.name}${Q.kind !== "flag" ? `<br><b>${c.capital.split(" (")[0]}</b>` : ""}</div></div>` : ""}
       <button class="btn" id="again">다시 도전</button>
       <button class="btn gray" id="back">설정으로</button></div>`;
     $("#again").onclick = () => startQuiz();
@@ -500,7 +547,7 @@ function showDone() {
   $("#quizBox").innerHTML = `<div class="done">
     <h2>끝! ${total}문제 중 ${Q.right}개 맞힘 (${pct}%)</h2>
     ${Q.wrong.length ? `<div>틀린 나라</div><div class="wrongs">${Q.wrong.map(c =>
-      `<div><img src="${flag(c)}"><br>${c.name}${Q.kind === "cap" ? `<br><b>${c.capital.split(" (")[0]}</b>` : ""}</div>`).join("")}</div>
+      `<div><img src="${flag(c)}"><br>${c.name}${Q.kind !== "flag" ? `<br><b>${c.capital.split(" (")[0]}</b>` : ""}</div>`).join("")}</div>
       <button class="btn" id="retryWrong">틀린 것만 다시</button> ` : "<p>전부 맞혔어요! 🎉</p>"}
     <button class="btn gray" id="again">같은 설정으로 다시</button>
     <button class="btn gray" id="back">설정으로</button></div>`;
